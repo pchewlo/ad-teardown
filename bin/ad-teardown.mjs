@@ -17,6 +17,7 @@ const { values: o, positionals } = parseArgs({
     from: { type: 'string', default: '2018-01-01' },
     to: { type: 'string' },
     country: { type: 'string', default: 'ALL' },
+    'no-scrape': { type: 'boolean' },
     'no-speech': { type: 'boolean' },
     'no-ocr': { type: 'boolean' },
     'no-teardown': { type: 'boolean' },
@@ -42,6 +43,7 @@ Options
   --from <date>    Earliest ad start date, YYYY-MM-DD (default 2018-01-01)
   --to <date>      Latest ad start date (default: today)
   --country <cc>   Ad Library country filter (default ALL)
+  --no-scrape      Reuse ads.json from an earlier run instead of scraping again
   --no-speech      Skip Whisper transcription
   --no-ocr         Skip on-screen text
   --no-teardown    Skip the written teardown (claude -p)`);
@@ -72,8 +74,11 @@ async function run(name) {
   const out = o.out && companies.length <= 1 ? base : path.join(base, slugOf(label));
   const media = path.join(out, 'media');
 
+  const saved = path.join(out, 'ads.json');
+  if (o['no-scrape'] && !fs.existsSync(saved)) { log(`No ${saved} to reuse`); return null; }
   let pages = o.page?.map((id) => ({ id, name: id }));
-  if (!pages) {
+  if (o['no-scrape']) pages = [];
+  else if (!pages) {
     log(`\n== ${name} ==\nLooking up advertiser pages`);
     const found = await lib.findPages(name);
     if (!found.length) { log('No advertisers found. Try a different spelling or pass --page <id>.'); return null; }
@@ -95,8 +100,9 @@ async function run(name) {
     log(`Scraping page ${p.name}`);
     raw.push(...await lib.pageAds(p.id, { from: o.from, to: o.to, cache: path.join(out, `.page-${p.id}.json`) }));
   }
+  if (o['no-scrape']) raw.push(...JSON.parse(fs.readFileSync(saved, 'utf8')));
   const ads = [...new Map(raw.map((a) => [a.ad_archive_id, a])).values()];
-  fs.writeFileSync(path.join(out, 'ads.json'), JSON.stringify(ads, null, 1));
+  fs.writeFileSync(saved, JSON.stringify(ads, null, 1));
   log(`${ads.length} ads`);
   if (!ads.length) return null;
 

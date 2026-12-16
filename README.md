@@ -39,7 +39,7 @@ The teardown leans on days running. An advertiser keeps paying for ads that work
 3. **Download** every image and video, and skip repeat videos running under different ad IDs.
 4. **Speech** through [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (large-v3-turbo), run with `uv` so there's nothing to install.
 5. **On-screen text** through Apple's Vision framework: one frame a second, each caption kept once.
-6. **Teardown** by sending the stats and every ad, longest-running first, to `claude -p` with [prompts/teardown.md](prompts/teardown.md). Edit that file to change what the write-up covers.
+6. **Teardown** by sending the stats and every ad, longest-running first, to `claude -p` with [prompts/teardown.md](prompts/teardown.md). Edit that file to change what the write-up covers, then rerun with `--no-scrape`. Set `AD_TEARDOWN_MODEL` to pick the model.
 
 ## Requirements
 
@@ -58,6 +58,7 @@ The teardown leans on days running. An advertiser keeps paying for ads that work
 --from <date>    Earliest ad start date, YYYY-MM-DD
 --to <date>      Latest ad start date
 --country <cc>   Ad Library country filter (default ALL)
+--no-scrape      Reuse ads.json from an earlier run (e.g. after editing the prompt)
 --no-speech      Skip transcription
 --no-ocr         Skip on-screen text
 --no-teardown    Skip the written teardown
@@ -65,7 +66,8 @@ The teardown leans on days running. An advertiser keeps paying for ads that work
 
 ## Limits
 
-- Meta starts refusing requests after a few hundred page loads. Rerun the same command later and it picks up where it stopped.
+- Meta starts refusing requests after a few hundred page loads. The scraper backs off, then stops and keeps what it has. Rerun the same command later to carry on.
+- Meta's date filter matches ads that were live in a window, not ads that started in it, so a brand with 30+ ads live at once will lose some ([#1](https://github.com/pchewlo/ad-teardown/issues/1)).
 - On a day when a brand launches dozens of ads, some can still fall past the 30-ad cap. The scraper logs those days.
 - The Ad Library doesn't keep every ad that has stopped running, so older history can be thin.
 - Whisper on CPU takes about a minute per video.

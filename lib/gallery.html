@@ -60,7 +60,7 @@ function render() {
     if (a.files.length) {
       const m = el('div', 'media');
       for (const file of a.files) {
-        const node = file.endsWith('.mp4') ? Object.assign(el('video'), { controls: true, preload: 'none', src: 'media/' + file })
+        const node = file.endsWith('.mp4') ? Object.assign(el('video'), { controls: true, preload: 'metadata', src: 'media/' + file + '#t=0.5' })
           : Object.assign(el('img'), { loading: 'lazy', alt: a.title || 'Ad image', src: 'media/' + file });
         m.append(node);
       }
