@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} ads</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--muted:#6b6a65;--line:#e3e1da;--accent:#2f5d50}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--muted:#9c9a92;--line:#33322f;--accent:#7fb8a6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:16px 24px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:20px;margin:0}
+#count{color:var(--muted);font-size:13px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+select,input{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input{width:min(280px,100%)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;padding:24px}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.media{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#000}
+.media>*{flex:0 0 100%;width:100%;max-height:520px;object-fit:contain;scroll-snap-align:start}
+.body{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px}
+.live{color:var(--accent);font-weight:600}
+.title{font-weight:600}
+.copy{white-space:pre-wrap;font-size:14px;max-height:9em;overflow:auto}
+details{font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:12px}
+details p{margin:4px 0 0;white-space:pre-wrap}
+.lbl{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
+.links{font-size:13px;display:flex;gap:14px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>{{NAME}} ads</h1><span id="count"></span>
+  <div class="ctl">
+    <select id="fmt" aria-label="Format"></select>
+    <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="long">Longest running</option></select>
+    <input id="q" type="search" placeholder="Search copy and transcripts" aria-label="Search">
+  </div>
+</header>
+<main id="grid"></main>
+<script>
+const ADS = {{DATA}};
+const $ = (id) => document.getElementById(id);
+const fmts = ['All formats', ...new Set(ADS.map((a) => a.format || 'unknown'))];
+$('fmt').innerHTML = fmts.map((f) => `<option>${f}</option>`).join('');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function render() {
+  const q = $('q').value.toLowerCase(), f = $('fmt').value;
+  let list = ADS.filter((a) => (f === 'All formats' || (a.format || 'unknown') === f) &&
+    (!q || [a.title, a.body, a.spoken, a.on_screen_text, a.page].join(' ').toLowerCase().includes(q)));
+  if ($('sort').value === 'long') list = [...list].sort((a, b) => b.days_running - a.days_running);
+  $('count').textContent = `${list.length} of ${ADS.length}`;
+  const grid = $('grid'); grid.replaceChildren();
+  for (const a of list) {
+    const card = el('article');
+    if (a.files.length) {
+      const m = el('div', 'media');
+      for (const file of a.files) {
+        const node = file.endsWith('.mp4') ? Object.assign(el('video'), { controls: true, preload: 'none', src: 'media/' + file })
+          : Object.assign(el('img'), { loading: 'lazy', alt: a.title || 'Ad image', src: 'media/' + file });
+        m.append(node);
+      }
+      card.append(m);
+    }
+    const b = el('div', 'body');
+    const meta = el('div', 'meta');
+    meta.append(el('span', '', a.start), el('span', '', `${a.days_running} days`), el('span', '', a.format), el('span', '', a.page));
+    if (a.active) meta.append(el('span', 'live', 'Live'));
+    b.append(meta);
+    if (a.title) b.append(el('div', 'title', a.title));
+    if (a.body) b.append(el('div', 'copy', a.body));
+    if (a.spoken || a.on_screen_text) {
+      const d = el('details'); d.append(el('summary', '', 'Transcript'));
+      for (const [k, v] of [['Spoken', a.spoken], ['On screen', a.on_screen_text]]) if (v) d.append(el('span', 'lbl', k), el('p', '', v));
+      b.append(d);
+    }
+    const l = el('div', 'links');
+    l.append(Object.assign(el('a', '', 'Ad Library'), { href: a.ad_url, target: '_blank', rel: 'noopener' }));
+    if (a.link) l.append(Object.assign(el('a', '', 'Landing page'), { href: a.link, target: '_blank', rel: 'noopener' }));
+    b.append(l); card.append(b); grid.append(card);
+  }
+}
+['q', 'fmt', 'sort'].forEach((id) => $(id).addEventListener('input', render));
+render();
+</script>
+</body>
+</html>
